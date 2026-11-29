@@ -355,15 +355,12 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* 7. Footer */}
-      <footer className="bg-slate-950 text-slate-400 py-12 border-t border-slate-800 text-sm">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-6">
+      <footer className="bg-slate-950 text-slate-400 py-8 border-t border-slate-800 text-sm">
+        <div className="max-w-7xl mx-auto px-6 flex items-center justify-center">
           <div className="flex items-center space-x-3">
-            <ShieldCheck className="h-6 w-6 text-sky-400" />
+            <ShieldCheck className="h-5 w-5 text-sky-400" />
             <span className="font-bold text-white tracking-tight">OfferTrust</span>
-            <span className="text-xs text-slate-400">— Verify Offers. Protect Trust. Empower Careers.</span>
-          </div>
-          <div className="text-xs text-slate-400">
-            Hackathon Production Prototype &bull; Engineered with React, TypeScript & FastAPI
+            <span className="text-xs text-slate-500">— Verify Offers. Protect Trust. Empower Careers.</span>
           </div>
         </div>
       </footer>
