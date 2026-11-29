@@ -6,3 +6,4 @@ pypdf==7.0.0
 reportlab==5.1.0
 python-multipart==0.0.32
 requests==2.34.2
+httpx>=0.24.0

@@ -60,7 +60,11 @@ def health_check():
     }
 
 # Frontend Static Assets & SPA Routing
-frontend_dist_dir = r"C:\Users\Hp\.gemini\antigravity\scratch\offertrust\public"
+current_dir = os.path.dirname(os.path.abspath(__file__))
+frontend_dist_dir = os.path.abspath(os.path.join(current_dir, "..", "public"))
+if not os.path.exists(frontend_dist_dir):
+    frontend_dist_dir = os.path.join(current_dir, "public")
+
 if os.path.exists(frontend_dist_dir):
     assets_dir = os.path.join(frontend_dist_dir, "assets")
     if os.path.exists(assets_dir):
@@ -71,7 +75,9 @@ if os.path.exists(frontend_dist_dir):
         if full_path.startswith("api"):
             return {"error": "API route not found"}
         index_file = os.path.join(frontend_dist_dir, "index.html")
-        return FileResponse(index_file)
+        if os.path.exists(index_file):
+            return FileResponse(index_file)
+        return {"platform": "OfferTrust", "status": "SPA static bundle not compiled"}
 
 if __name__ == "__main__":
     import uvicorn

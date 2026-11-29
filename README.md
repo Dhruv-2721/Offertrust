@@ -28,7 +28,7 @@ In the modern hiring ecosystem, recruitment fraud, counterfeit offer letters, co
 
 ```mermaid
 graph TD
-    subgraph Client Tier ["Client Layer (React 18 + TypeScript + Vite)"]
+    subgraph ClientTier ["Client Layer (React 18 + TypeScript + Vite)"]
         UI_SPA["OfferTrust Single-Page Application"]
         UI_Cand["Candidate Dashboard & Consent Manager"]
         UI_HR["HR Pre-Employment Console & Issuance"]
@@ -37,13 +37,13 @@ graph TD
     end
 
     subgraph Gateway ["Security & Telemetry Middleware"]
-        SEC_HDR["SecurityHeadersMiddleware<br/>(HSTS, nosniff, DENY, XSS)"]
-        RATE_LIM["RateLimitMiddleware<br/>(Token Bucket: 120 req/min)"]
-        PERF_MON["PerformanceMonitoringMiddleware<br/>(High-Res Timers & Metrics Registry)"]
+        SEC_HDR["SecurityHeadersMiddleware"]
+        RATE_LIM["RateLimitMiddleware"]
+        PERF_MON["PerformanceMonitoringMiddleware"]
     end
 
-    subgraph Service Layer ["FastAPI Core Services (Python 3.10)"]
-        AUTH_SVC["Auth & RBAC Service (JWT + Argon2/Bcrypt)"]
+    subgraph SvcLayer ["FastAPI Core Services (Python 3.10)"]
+        AUTH_SVC["Auth & RBAC Service (JWT)"]
         OCR_SVC["PyPDF Forensic OCR & Extractor"]
         FRAUD_SVC["AI Fraud Radar & Duplicate Detector"]
         CONSENT_SVC["Granular Consent & Privacy Gate"]
@@ -52,17 +52,24 @@ graph TD
     end
 
     subgraph Persistence ["Persistence Layer"]
-        DB_SQLITE[("Optimized Relational Database (Composite Indexed)")]
-        FS_UPLOADS[("Secure Document Storage (Magic Byte Validated)")]
+        DB_SQLITE[("Optimized Relational Database")]
+        FS_UPLOADS[("Secure Document Storage")]
     end
 
     UI_SPA --> SEC_HDR
     SEC_HDR --> PERF_MON
     PERF_MON --> RATE_LIM
-    RATE_LIM --> Service Layer
+    RATE_LIM --> AUTH_SVC
+    RATE_LIM --> OCR_SVC
+    RATE_LIM --> CONSENT_SVC
+    RATE_LIM --> AUDIT_SVC
 
     OCR_SVC --> FS_UPLOADS
-    Service Layer --> DB_SQLITE
+    AUTH_SVC --> DB_SQLITE
+    OCR_SVC --> DB_SQLITE
+    CONSENT_SVC --> DB_SQLITE
+    FRAUD_SVC --> DB_SQLITE
+    AUDIT_SVC --> DB_SQLITE
 ```
 
 ---
@@ -123,26 +130,26 @@ sequenceDiagram
 
 ```mermaid
 graph LR
-    subgraph Block 0 ["Genesis Record"]
+    subgraph Block0 ["Genesis Record"]
         G_Prev["prev_hash: 000...000"]
         G_Data["Event: SYSTEM_INIT"]
         G_Hash["event_hash: e3b0c44..."]
     end
 
-    subgraph Block 1 ["Offer Upload"]
+    subgraph Block1 ["Offer Upload"]
         B1_Prev["prev_hash: e3b0c44..."]
         B1_Data["Event: UPLOAD_OFFER<br/>ID: OT-2026-000101"]
         B1_Hash["event_hash: a1f8b3c..."]
     end
 
-    subgraph Block 2 ["Verification Decision"]
+    subgraph Block2 ["Verification Decision"]
         B2_Prev["prev_hash: a1f8b3c..."]
         B2_Data["Event: VERIFY_OFFER<br/>Status: Verified"]
         B2_Hash["event_hash: 7d2e99a..."]
     end
 
-    Block 0 --> Block 1
-    Block 1 --> Block 2
+    Block0 --> Block1
+    Block1 --> Block2
 ```
 
 ---
