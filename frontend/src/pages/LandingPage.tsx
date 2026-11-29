@@ -30,8 +30,16 @@ export const LandingPage: React.FC = () => {
     }
   };
 
+  const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    e.preventDefault();
+    const element = document.getElementById(id);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-white text-slate-900 scroll-smooth">
       {/* 1. Navbar */}
       <nav className="border-b border-slate-100 bg-white/80 backdrop-blur-md sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
@@ -46,10 +54,34 @@ export const LandingPage: React.FC = () => {
           </div>
 
           <div className="hidden md:flex items-center space-x-8 text-sm font-semibold text-slate-600">
-            <a href="#how-it-works" className="hover:text-sky-600 transition-colors">How It Works</a>
-            <a href="#features" className="hover:text-sky-600 transition-colors">Fraud Shield</a>
-            <a href="#verification-workflow" className="hover:text-sky-600 transition-colors">Verification Flow</a>
-            <a href="#transparency" className="hover:text-sky-600 transition-colors">Public Transparency</a>
+            <a 
+              href="#how-it-works" 
+              onClick={(e) => scrollToSection(e, 'how-it-works')}
+              className="hover:text-sky-600 transition-colors cursor-pointer"
+            >
+              How It Works
+            </a>
+            <a 
+              href="#features" 
+              onClick={(e) => scrollToSection(e, 'features')}
+              className="hover:text-sky-600 transition-colors cursor-pointer"
+            >
+              Fraud Shield
+            </a>
+            <a 
+              href="#verification-workflow" 
+              onClick={(e) => scrollToSection(e, 'verification-workflow')}
+              className="hover:text-sky-600 transition-colors cursor-pointer"
+            >
+              Verification Flow
+            </a>
+            <a 
+              href="#transparency" 
+              onClick={(e) => scrollToSection(e, 'transparency')}
+              className="hover:text-sky-600 transition-colors cursor-pointer"
+            >
+              Public Transparency
+            </a>
           </div>
 
           <div className="flex items-center space-x-3">
@@ -121,8 +153,9 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 3. Animated Verification Flow Visualization */}
-          <div className="mt-16 bg-slate-900 rounded-3xl p-8 md:p-12 shadow-2xl border border-slate-800 text-white relative overflow-hidden">
+          {/* 3. Animated Verification Flow Visualization (Anchor: #how-it-works & #verification-workflow) */}
+          <div id="how-it-works" className="mt-16 bg-slate-900 rounded-3xl p-8 md:p-12 shadow-2xl border border-slate-800 text-white relative overflow-hidden scroll-mt-24">
+            <div id="verification-workflow" className="scroll-mt-24"></div>
             <div className="absolute top-0 right-0 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="text-center mb-10">
@@ -186,8 +219,8 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 4. Core Features Grid */}
-      <section id="features" className="py-24 bg-slate-50 border-y border-slate-200/60">
+      {/* 4. Core Features Grid (Anchor: #features) */}
+      <section id="features" className="py-24 bg-slate-50 border-y border-slate-200/60 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <span className="text-xs font-bold text-sky-600 uppercase tracking-widest">Enterprise Pillars</span>
@@ -267,11 +300,12 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 5. Live Demo Statistics Bar */}
-      <section className="py-16 bg-white border-b border-slate-100">
+      {/* 5. Live Demo Statistics & Public Transparency (Anchor: #transparency) */}
+      <section id="transparency" className="py-16 bg-white border-b border-slate-100 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-8">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Demonstration Ledger Statistics</span>
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Public Transparency & Integrity Statistics</span>
+            <h3 className="text-xl font-bold text-slate-900 mt-1">Real-Time Verification Network Health</h3>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100">
