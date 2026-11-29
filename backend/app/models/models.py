@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Text, ForeignKey, JSON
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Text, ForeignKey, JSON, Index
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from app.core.database import Base
@@ -134,6 +134,12 @@ class Offer(Base):
     company = relationship("Company", back_populates="offers")
     consents = relationship("ConsentRecord", back_populates="offer")
 
+    __table_args__ = (
+        Index("ix_offers_cand_status", "candidate_id", "verification_status"),
+        Index("ix_offers_comp_status", "company_id", "verification_status"),
+        Index("ix_offers_hash_status", "file_hash_sha256", "verification_status"),
+    )
+
 
 class ConsentRecord(Base):
     __tablename__ = "consent_records"
@@ -163,6 +169,11 @@ class ConsentRecord(Base):
     hr = relationship("HRProfile", back_populates="consent_requests")
     offer = relationship("Offer", back_populates="consents")
 
+    __table_args__ = (
+        Index("ix_consents_cand_status", "candidate_id", "status"),
+        Index("ix_consents_hr_offer", "hr_id", "offer_id"),
+    )
+
 
 class FraudReport(Base):
     __tablename__ = "fraud_reports"
@@ -181,6 +192,13 @@ class FraudReport(Base):
     investigator_notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    reporter = relationship("User")
+
+    __table_args__ = (
+        Index("ix_fraud_reporter_status", "reporter_id", "status"),
+        Index("ix_fraud_status", "status"),
+    )
 
 
 class BlacklistEntry(Base):
@@ -248,3 +266,8 @@ class AuditLog(Base):
     timestamp = Column(DateTime, default=datetime.utcnow)
 
     actor = relationship("User", back_populates="audit_logs")
+
+    __table_args__ = (
+        Index("ix_audit_actor_time", "actor_id", "timestamp"),
+        Index("ix_audit_event_type", "event_type"),
+    )

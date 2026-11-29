@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_role
 from app.models.models import User, FraudReport, BlacklistEntry, BlacklistAppeal
@@ -12,15 +12,20 @@ from app.services.audit_service import create_audit_log, create_notification
 router = APIRouter(prefix="/fraud", tags=["Fraud & Blacklist"])
 
 @router.get("/reports")
-def list_fraud_reports(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    query = db.query(FraudReport)
+def list_fraud_reports(
+    skip: int = 0,
+    limit: int = 50,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(FraudReport).options(joinedload(FraudReport.reporter))
     if current_user.role != "admin":
         query = query.filter(FraudReport.reporter_id == current_user.id)
     
-    reports = query.order_by(FraudReport.id.desc()).all()
+    reports = query.order_by(FraudReport.id.desc()).offset(skip).limit(limit).all()
     results = []
     for r in reports:
-        reporter = db.query(User).filter(User.id == r.reporter_id).first()
+        reporter = r.reporter
         results.append({
             "id": r.id,
             "report_reference": r.report_reference,

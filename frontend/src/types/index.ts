@@ -1,9 +1,40 @@
+export interface CandidateProfileData {
+  phone?: string;
+  college?: string;
+  degree?: string;
+  graduation_year?: number;
+  skills?: string;
+  linkedin_url?: string;
+}
+
+export interface HRProfileData {
+  department?: string;
+  designation?: string;
+  official_email?: string;
+  company_id?: number;
+  company_name?: string;
+  is_identity_verified?: boolean;
+}
+
+export interface CompanyProfileData {
+  company_id?: number;
+  company_name?: string;
+  legal_name?: string;
+  domain?: string;
+  verification_status?: string;
+  cin_registration?: string;
+  industry?: string;
+  website?: string;
+}
+
+export type UserProfile = CandidateProfileData & HRProfileData & CompanyProfileData;
+
 export interface User {
   id: number;
   email: string;
   full_name: string;
   role: 'candidate' | 'hr' | 'company' | 'placement_coordinator' | 'admin';
-  profile?: any;
+  profile?: UserProfile;
 }
 
 export interface Offer {
@@ -108,4 +139,40 @@ export interface Notification {
   link_url?: string;
   is_read: boolean;
   created_at: string;
+}
+
+export interface SalaryBucket {
+  range: string;
+  count: number;
+}
+
+export interface RoleDistribution {
+  role: string;
+  count: number;
+}
+
+export interface MonthlyTrend {
+  month: string;
+  offers: number;
+  verified: number;
+  fraudBlocked: number;
+}
+
+export interface AnalyticsSummary {
+  total_users: number;
+  total_candidates: number;
+  total_hr: number;
+  total_companies: number;
+  total_offers: number;
+  verified_offers: number;
+  pending_offers: number;
+  rejected_offers: number;
+  verification_rate: number;
+  acceptance_rate: number;
+  fraud_reports_count: number;
+  active_investigations: number;
+  blacklist_count: number;
+  salary_buckets: SalaryBucket[];
+  role_distribution: RoleDistribution[];
+  monthly_trends: MonthlyTrend[];
 }

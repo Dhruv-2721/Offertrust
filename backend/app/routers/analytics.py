@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, case
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.models import User, Offer, Company, FraudReport, BlacklistEntry, CandidateProfile
@@ -23,29 +23,32 @@ def get_analytics_summary(current_user: User = Depends(get_current_user), db: Se
     active_investigations = db.query(FraudReport).filter(FraudReport.status.in_(["Submitted", "Under Review", "Investigation"])).count()
     blacklist_count = db.query(BlacklistEntry).filter(BlacklistEntry.status.in_(["Blacklisted", "Restricted"])).count()
 
-    # Offer by salary distribution (Privacy Preserving Buckets)
-    salary_buckets = [
-        {"range": "0 - 6 LPA", "count": 0},
-        {"range": "6 - 12 LPA", "count": 0},
-        {"range": "12 - 20 LPA", "count": 0},
-        {"range": "20 - 35 LPA", "count": 0},
-        {"range": "35+ LPA", "count": 0},
-    ]
-    offers = db.query(Offer).all()
-    for o in offers:
-        lpa = (o.total_ctc or 0) / 100000.0
-        if lpa < 6: salary_buckets[0]["count"] += 1
-        elif lpa < 12: salary_buckets[1]["count"] += 1
-        elif lpa < 20: salary_buckets[2]["count"] += 1
-        elif lpa < 35: salary_buckets[3]["count"] += 1
-        else: salary_buckets[4]["count"] += 1
+    # High-efficiency SQL pushdown aggregation for salary distribution (Privacy Preserving Buckets)
+    b0, b1, b2, b3, b4 = db.query(
+        func.count(case((Offer.total_ctc < 600000, 1))),
+        func.count(case(((Offer.total_ctc >= 600000) & (Offer.total_ctc < 1200000), 1))),
+        func.count(case(((Offer.total_ctc >= 1200000) & (Offer.total_ctc < 2000000), 1))),
+        func.count(case(((Offer.total_ctc >= 2000000) & (Offer.total_ctc < 3500000), 1))),
+        func.count(case((Offer.total_ctc >= 3500000, 1)))
+    ).first()
 
-    # Offers by Role (aggregate)
-    roles_agg = {}
-    for o in offers:
-        r = o.job_title or "Other"
-        roles_agg[r] = roles_agg.get(r, 0) + 1
-    role_distribution = [{"role": k, "count": v} for k, v in sorted(roles_agg.items(), key=lambda x: x[1], reverse=True)[:6]]
+    salary_buckets = [
+        {"range": "0 - 6 LPA", "count": b0 or 0},
+        {"range": "6 - 12 LPA", "count": b1 or 0},
+        {"range": "12 - 20 LPA", "count": b2 or 0},
+        {"range": "20 - 35 LPA", "count": b3 or 0},
+        {"range": "35+ LPA", "count": b4 or 0},
+    ]
+
+    # Database-level GROUP BY aggregation for top roles (O(1) memory, zero python loops)
+    role_rows = db.query(
+        Offer.job_title,
+        func.count(Offer.id).label("job_count")
+    ).group_by(Offer.job_title).order_by(func.count(Offer.id).desc()).limit(6).all()
+
+    role_distribution = [
+        {"role": r[0] or "Other", "count": r[1]} for r in role_rows
+    ]
 
     # Monthly Trends (Simulated/Historical + Live)
     monthly_trends = [

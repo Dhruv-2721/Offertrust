@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { Offer, ConsentRecord } from '../types';
@@ -112,18 +112,21 @@ export const HRDashboard: React.FC = () => {
   const isVerifyView = location.pathname === '/hr/verify';
   const isOffersView = location.pathname === '/hr/offers';
 
-  // Filter offers based on search query or view
-  const filteredOffers = offers.filter(o => {
-    const matchesSearch = 
-      o.offertrust_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.company_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.job_title.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    if (isOffersView) {
-      return matchesSearch && o.company_name.toLowerCase().includes((user?.profile?.company_name || 'microsoft').toLowerCase());
-    }
-    return matchesSearch;
-  });
+  // Memoized filtered offers based on search query or view
+  const filteredOffers = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return offers.filter(o => {
+      const matchesSearch = !q ||
+        o.offertrust_id.toLowerCase().includes(q) ||
+        o.company_name.toLowerCase().includes(q) ||
+        o.job_title.toLowerCase().includes(q);
+      
+      if (isOffersView) {
+        return matchesSearch && o.company_name.toLowerCase().includes((user?.profile?.company_name || 'microsoft').toLowerCase());
+      }
+      return matchesSearch;
+    });
+  }, [offers, searchQuery, isOffersView, user?.profile?.company_name]);
 
   return (
     <div className="space-y-8">

@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
 from app.core.config import settings
 from app.core.dependencies import get_current_user, require_role
@@ -18,10 +18,15 @@ router = APIRouter(prefix="/offers", tags=["Offers"])
 @router.get("")
 def list_offers(
     role_scope: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 50,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    query = db.query(Offer)
+    query = db.query(Offer).options(
+        joinedload(Offer.candidate).joinedload(CandidateProfile.user),
+        joinedload(Offer.company)
+    )
     
     if current_user.role == "candidate":
         cand = current_user.candidate_profile
@@ -41,7 +46,7 @@ def list_offers(
             return []
     # placement_coordinator and admin see all (privacy filtered where required)
 
-    offers = query.order_by(Offer.id.desc()).all()
+    offers = query.order_by(Offer.id.desc()).offset(skip).limit(limit).all()
     results = []
     for o in offers:
         cand_user = o.candidate.user if o.candidate else None
@@ -80,7 +85,10 @@ def get_offer_details(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    offer = db.query(Offer).filter(Offer.offertrust_id == offertrust_id).first()
+    offer = db.query(Offer).options(
+        joinedload(Offer.candidate).joinedload(CandidateProfile.user),
+        joinedload(Offer.company)
+    ).filter(Offer.offertrust_id == offertrust_id).first()
     if not offer:
         raise HTTPException(status_code=404, detail="Offer not found")
 
@@ -413,7 +421,10 @@ def update_offer_status(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    offer = db.query(Offer).filter(Offer.offertrust_id == offertrust_id).first()
+    offer = db.query(Offer).options(
+        joinedload(Offer.candidate).joinedload(CandidateProfile.user),
+        joinedload(Offer.company)
+    ).filter(Offer.offertrust_id == offertrust_id).first()
     if not offer:
         raise HTTPException(status_code=404, detail="Offer not found")
 
@@ -449,7 +460,10 @@ def review_verification_decision(
     current_user: User = Depends(require_role(["admin", "company"])),
     db: Session = Depends(get_db)
 ):
-    offer = db.query(Offer).filter(Offer.offertrust_id == offertrust_id).first()
+    offer = db.query(Offer).options(
+        joinedload(Offer.candidate).joinedload(CandidateProfile.user),
+        joinedload(Offer.company)
+    ).filter(Offer.offertrust_id == offertrust_id).first()
     if not offer:
         raise HTTPException(status_code=404, detail="Offer not found")
 
@@ -488,7 +502,10 @@ def download_offer_document(
     db: Session = Depends(get_db)
 ):
     from fastapi.responses import FileResponse
-    offer = db.query(Offer).filter(Offer.offertrust_id == offertrust_id).first()
+    offer = db.query(Offer).options(
+        joinedload(Offer.candidate).joinedload(CandidateProfile.user),
+        joinedload(Offer.company)
+    ).filter(Offer.offertrust_id == offertrust_id).first()
     if not offer or not offer.file_path or not os.path.exists(offer.file_path):
         raise HTTPException(status_code=404, detail="Document file not found")
 

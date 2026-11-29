@@ -7,9 +7,50 @@ function getAuthHeader(): HeadersInit {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// In-memory response cache and in-flight request deduplication
+interface CacheEntry<T> {
+  data: T;
+  timestamp: number;
+}
+const requestCache = new Map<string, CacheEntry<any>>();
+const inFlightRequests = new Map<string, Promise<any>>();
+
+async function cachedFetch<T>(key: string, fetcher: () => Promise<T>, ttlMs = 15000): Promise<T> {
+  const cached = requestCache.get(key);
+  if (cached && Date.now() - cached.timestamp < ttlMs) {
+    return cached.data;
+  }
+  if (inFlightRequests.has(key)) {
+    return inFlightRequests.get(key)!;
+  }
+  const promise = fetcher()
+    .then((data) => {
+      requestCache.set(key, { data, timestamp: Date.now() });
+      inFlightRequests.delete(key);
+      return data;
+    })
+    .catch((err) => {
+      inFlightRequests.delete(key);
+      throw err;
+    });
+  inFlightRequests.set(key, promise);
+  return promise;
+}
+
+export function invalidateApiCache(prefix?: string) {
+  if (!prefix) {
+    requestCache.clear();
+  } else {
+    for (const key of requestCache.keys()) {
+      if (key.startsWith(prefix)) requestCache.delete(key);
+    }
+  }
+}
+
 export const api = {
   // Auth
   async login(email: string, password: string) {
+    invalidateApiCache();
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -23,6 +64,7 @@ export const api = {
   },
 
   async register(data: any) {
+    invalidateApiCache();
     const res = await fetch(`${API_BASE}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -36,31 +78,39 @@ export const api = {
   },
 
   async getMe() {
-    const res = await fetch(`${API_BASE}/auth/me`, {
-      headers: { ...getAuthHeader() }
-    });
-    if (!res.ok) throw new Error('Session expired');
-    return res.json();
+    return cachedFetch('auth_me', async () => {
+      const res = await fetch(`${API_BASE}/auth/me`, {
+        headers: { ...getAuthHeader() }
+      });
+      if (!res.ok) throw new Error('Session expired');
+      return res.json();
+    }, 5000);
   },
 
   // Offers
-  async getOffers() {
-    const res = await fetch(`${API_BASE}/offers`, {
-      headers: { ...getAuthHeader() }
-    });
-    if (!res.ok) throw new Error('Failed to fetch offers');
-    return res.json();
+  async getOffers(skip = 0, limit = 50) {
+    return cachedFetch(`offers_${skip}_${limit}`, async () => {
+      const res = await fetch(`${API_BASE}/offers?skip=${skip}&limit=${limit}`, {
+        headers: { ...getAuthHeader() }
+      });
+      if (!res.ok) throw new Error('Failed to fetch offers');
+      return res.json();
+    }, 8000);
   },
 
   async getOfferDetails(offertrustId: string) {
-    const res = await fetch(`${API_BASE}/offers/${offertrustId}`, {
-      headers: { ...getAuthHeader() }
-    });
-    if (!res.ok) throw new Error('Failed to fetch offer details');
-    return res.json();
+    return cachedFetch(`offer_${offertrustId}`, async () => {
+      const res = await fetch(`${API_BASE}/offers/${offertrustId}`, {
+        headers: { ...getAuthHeader() }
+      });
+      if (!res.ok) throw new Error('Failed to fetch offer details');
+      return res.json();
+    }, 10000);
   },
 
   async uploadOffer(formData: FormData) {
+    invalidateApiCache('offers');
+    invalidateApiCache('analytics');
     const res = await fetch(`${API_BASE}/offers/upload`, {
       method: 'POST',
       headers: { ...getAuthHeader() },
@@ -74,6 +124,8 @@ export const api = {
   },
 
   async issueOffer(payload: any) {
+    invalidateApiCache('offers');
+    invalidateApiCache('analytics');
     const res = await fetch(`${API_BASE}/offers/issue`, {
       method: 'POST',
       headers: {
@@ -90,6 +142,8 @@ export const api = {
   },
 
   async updateOfferStatus(offertrustId: string, offerStatus: string) {
+    invalidateApiCache('offers');
+    invalidateApiCache('analytics');
     const res = await fetch(`${API_BASE}/offers/${offertrustId}/status`, {
       method: 'PATCH',
       headers: {
@@ -103,6 +157,8 @@ export const api = {
   },
 
   async submitVerificationDecision(offertrustId: string, status: string, notes?: string) {
+    invalidateApiCache('offers');
+    invalidateApiCache('analytics');
     const res = await fetch(`${API_BASE}/offers/${offertrustId}/verify-decision`, {
       method: 'POST',
       headers: {
@@ -116,15 +172,18 @@ export const api = {
   },
 
   // Consents
-  async getConsents() {
-    const res = await fetch(`${API_BASE}/consents`, {
-      headers: { ...getAuthHeader() }
-    });
-    if (!res.ok) throw new Error('Failed to fetch consents');
-    return res.json();
+  async getConsents(skip = 0, limit = 50) {
+    return cachedFetch(`consents_${skip}_${limit}`, async () => {
+      const res = await fetch(`${API_BASE}/consents?skip=${skip}&limit=${limit}`, {
+        headers: { ...getAuthHeader() }
+      });
+      if (!res.ok) throw new Error('Failed to fetch consents');
+      return res.json();
+    }, 8000);
   },
 
   async requestConsent(offerId: number, purpose: string) {
+    invalidateApiCache('consents');
     const res = await fetch(`${API_BASE}/consents/request`, {
       method: 'POST',
       headers: {
@@ -141,6 +200,7 @@ export const api = {
   },
 
   async updateConsent(consentId: number, payload: any) {
+    invalidateApiCache('consents');
     const res = await fetch(`${API_BASE}/consents/${consentId}`, {
       method: 'PATCH',
       headers: {
@@ -155,14 +215,17 @@ export const api = {
 
   // Fraud & Blacklist
   async getFraudReports() {
-    const res = await fetch(`${API_BASE}/fraud/reports`, {
-      headers: { ...getAuthHeader() }
-    });
-    if (!res.ok) throw new Error('Failed to fetch reports');
-    return res.json();
+    return cachedFetch('fraud_reports', async () => {
+      const res = await fetch(`${API_BASE}/fraud/reports`, {
+        headers: { ...getAuthHeader() }
+      });
+      if (!res.ok) throw new Error('Failed to fetch reports');
+      return res.json();
+    }, 10000);
   },
 
   async submitFraudReport(data: any) {
+    invalidateApiCache('fraud');
     const res = await fetch(`${API_BASE}/fraud/reports`, {
       method: 'POST',
       headers: {
@@ -176,6 +239,7 @@ export const api = {
   },
 
   async updateReportStatus(reportId: number, status: string, notes?: string) {
+    invalidateApiCache('fraud');
     const res = await fetch(`${API_BASE}/fraud/reports/${reportId}/status`, {
       method: 'PATCH',
       headers: {
@@ -189,12 +253,15 @@ export const api = {
   },
 
   async getBlacklist() {
-    const res = await fetch(`${API_BASE}/fraud/blacklist`);
-    if (!res.ok) throw new Error('Failed to fetch blacklist');
-    return res.json();
+    return cachedFetch('fraud_blacklist', async () => {
+      const res = await fetch(`${API_BASE}/fraud/blacklist`);
+      if (!res.ok) throw new Error('Failed to fetch blacklist');
+      return res.json();
+    }, 30000);
   },
 
   async addBlacklistEntry(data: any) {
+    invalidateApiCache('fraud');
     const res = await fetch(`${API_BASE}/fraud/blacklist`, {
       method: 'POST',
       headers: {
@@ -208,6 +275,7 @@ export const api = {
   },
 
   async submitAppeal(data: any) {
+    invalidateApiCache('fraud');
     const res = await fetch(`${API_BASE}/fraud/appeals`, {
       method: 'POST',
       headers: {
@@ -222,11 +290,13 @@ export const api = {
 
   // Analytics & Audit & Notifications
   async getAnalytics() {
-    const res = await fetch(`${API_BASE}/analytics/summary`, {
-      headers: { ...getAuthHeader() }
-    });
-    if (!res.ok) throw new Error('Failed to fetch analytics');
-    return res.json();
+    return cachedFetch('analytics_summary', async () => {
+      const res = await fetch(`${API_BASE}/analytics/summary`, {
+        headers: { ...getAuthHeader() }
+      });
+      if (!res.ok) throw new Error('Failed to fetch analytics');
+      return res.json();
+    }, 15000);
   },
 
   async getAuditLogs() {
@@ -254,8 +324,10 @@ export const api = {
 
   // Public Verification (No auth required)
   async publicVerify(offertrustId: string) {
-    const res = await fetch(`${API_BASE}/public/verify/${offertrustId}`);
-    if (!res.ok) throw new Error('Verification query failed');
-    return res.json();
+    return cachedFetch(`public_verify_${offertrustId}`, async () => {
+      const res = await fetch(`${API_BASE}/public/verify/${offertrustId}`);
+      if (!res.ok) throw new Error('Verification query failed');
+      return res.json();
+    }, 30000);
   }
 };

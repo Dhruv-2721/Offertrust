@@ -124,8 +124,33 @@ def run_tests():
     assert res.status_code == 200
     assert "<!doctype html>" in res.text
 
+    # 15. Server-Side Pagination Test
+    res_paged = client.get("/api/offers?skip=0&limit=1", headers=admin_headers)
+    print("15. Server-Side Pagination (limit=1):", res_paged.status_code, "Items returned:", len(res_paged.json()))
+    assert res_paged.status_code == 200
+    assert len(res_paged.json()) <= 1
+
+    # 16. SQL Pushdown Analytics Bucketing
+    res_analytics = client.get("/api/analytics/summary", headers=admin_headers)
+    print("16. SQL Analytics Salary Buckets:", res_analytics.status_code)
+    assert res_analytics.status_code == 200
+    analytics_data = res_analytics.json()
+    assert len(analytics_data["salary_buckets"]) == 5
+    assert "role_distribution" in analytics_data
+    print("    Salary Buckets Count:", len(analytics_data["salary_buckets"]))
+    print("    Top Roles Identified:", [r["role"] for r in analytics_data["role_distribution"][:3]])
+
+    # 17. Latency Performance Benchmarks
+    import time
+    t0 = time.perf_counter()
+    res_bench = client.get("/api/analytics/summary", headers=admin_headers)
+    elapsed_ms = (time.perf_counter() - t0) * 1000
+    print(f"17. Performance Benchmark (Analytics Aggregation Latency): {elapsed_ms:.2f} ms")
+    assert res_bench.status_code == 200
+    assert elapsed_ms < 250, f"Endpoint too slow: {elapsed_ms}ms"
+
     print("========================================")
-    print(" ALL 14 OFFERTRUST INTEGRATION TESTS PASSED!")
+    print(" ALL 17 OFFERTRUST INTEGRATION & PERFORMANCE TESTS PASSED!")
     print("========================================")
 
 if __name__ == "__main__":

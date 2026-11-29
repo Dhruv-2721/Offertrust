@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.models import User, ConsentRecord, Offer, HRProfile, CandidateProfile
@@ -11,8 +11,18 @@ from app.services.audit_service import create_audit_log, create_notification
 router = APIRouter(prefix="/consents", tags=["Consent Management"])
 
 @router.get("")
-def list_consents(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    query = db.query(ConsentRecord)
+def list_consents(
+    skip: int = 0,
+    limit: int = 50,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    query = db.query(ConsentRecord).options(
+        joinedload(ConsentRecord.candidate).joinedload(CandidateProfile.user),
+        joinedload(ConsentRecord.hr).joinedload(HRProfile.user),
+        joinedload(ConsentRecord.hr).joinedload(HRProfile.company),
+        joinedload(ConsentRecord.offer)
+    )
     if current_user.role == "candidate":
         cand = current_user.candidate_profile
         if not cand:
@@ -25,7 +35,7 @@ def list_consents(current_user: User = Depends(get_current_user), db: Session = 
         query = query.filter(ConsentRecord.hr_id == hr.id)
     # Admin sees all
 
-    records = query.order_by(ConsentRecord.id.desc()).all()
+    records = query.order_by(ConsentRecord.id.desc()).offset(skip).limit(limit).all()
     results = []
     for c in records:
         cand_user = c.candidate.user if c.candidate else None

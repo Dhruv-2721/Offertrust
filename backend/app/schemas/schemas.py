@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 
@@ -8,14 +8,14 @@ class TokenResponse(BaseModel):
     user: Dict[str, Any]
 
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=4, max_length=128)
 
 class RegisterRequest(BaseModel):
-    email: str
-    password: str
-    full_name: str
-    role: str # candidate, hr, company, placement_coordinator, admin
+    email: str = Field(..., min_length=3, max_length=255)
+    password: str = Field(..., min_length=6, max_length=128)
+    full_name: str = Field(..., min_length=2, max_length=255)
+    role: str = Field(..., description="candidate, hr, company, placement_coordinator, admin")
     # optional profile data
     company_name: Optional[str] = None
     official_email: Optional[str] = None
@@ -25,14 +25,14 @@ class OfferCreateRequest(BaseModel):
     candidate_id: Optional[int] = None # if issued by HR/Company
     candidate_email: Optional[str] = None
     candidate_name: Optional[str] = None
-    company_name: str
-    job_title: str
+    company_name: str = Field(..., min_length=2, max_length=255)
+    job_title: str = Field(..., min_length=2, max_length=255)
     job_location: Optional[str] = "Bengaluru, India"
     employment_type: Optional[str] = "Full-Time"
     currency: Optional[str] = "INR"
-    fixed_salary: float
-    variable_salary: float
-    total_ctc: float
+    fixed_salary: float = Field(default=0.0, ge=0.0)
+    variable_salary: float = Field(default=0.0, ge=0.0)
+    total_ctc: float = Field(default=0.0, ge=0.0)
     benefits_summary: Optional[str] = None
     offer_date: Optional[str] = None
     joining_date: Optional[str] = None
@@ -47,7 +47,7 @@ class VerificationDecisionRequest(BaseModel):
 
 class ConsentCreateRequest(BaseModel):
     offer_id: int
-    purpose: str
+    purpose: str = Field(..., min_length=3, max_length=500)
     requested_fields: Optional[List[str]] = None
 
 class ConsentUpdateRequest(BaseModel):
@@ -62,23 +62,23 @@ class ConsentUpdateRequest(BaseModel):
     allow_document_preview: Optional[bool] = False
 
 class FraudReportRequest(BaseModel):
-    reported_entity_name: str
+    reported_entity_name: str = Field(..., min_length=2, max_length=255)
     reported_entity_type: str
     category: str
-    description: str
+    description: str = Field(..., min_length=5)
     related_offertrust_id: Optional[str] = None
     incident_date: Optional[str] = None
 
 class BlacklistCreateRequest(BaseModel):
-    entity_name: str
+    entity_name: str = Field(..., min_length=2, max_length=255)
     entity_type: str
     entity_identifier: Optional[str] = None
-    decision_reason: str
-    verified_evidence_summary: str
+    decision_reason: str = Field(..., min_length=5)
+    verified_evidence_summary: str = Field(..., min_length=5)
     status: Optional[str] = "Blacklisted"
 
 class BlacklistAppealRequest(BaseModel):
     blacklist_entry_id: int
-    appellant_email: str
-    appeal_reason: str
+    appellant_email: str = Field(..., min_length=3)
+    appeal_reason: str = Field(..., min_length=5)
     supporting_evidence: Optional[str] = None
