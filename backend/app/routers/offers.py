@@ -164,8 +164,30 @@ async def upload_offer_letter(
         db.commit()
         db.refresh(cand)
 
-    # 1. Read file bytes and compute SHA-256 hash
+    # 1. Security Validations: Max File Size (10MB) & Allowed MIME Extensions
+    ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg"}
+    ALLOWED_CONTENT_TYPES = {"application/pdf", "image/png", "image/jpeg", "image/jpg"}
+    
+    file_ext = os.path.splitext(file.filename or "")[1].lower()
+    if file_ext not in ALLOWED_EXTENSIONS or (file.content_type and file.content_type.lower() not in ALLOWED_CONTENT_TYPES):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Forbidden file type. Only authentic PDF, PNG, and JPEG documents are permitted."
+        )
+
     file_bytes = await file.read()
+    if len(file_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="File size exceeds the 10MB upload limit."
+        )
+
+    # Magic Bytes Signature Verification
+    if file_ext == ".pdf" and not file_bytes.startswith(b"%PDF"):
+        raise HTTPException(status_code=400, detail="Corrupted or invalid PDF header structure.")
+    elif file_ext in [".png"] and not file_bytes.startswith(b"\x89PNG"):
+        raise HTTPException(status_code=400, detail="Corrupted or invalid PNG header structure.")
+
     file_hash = compute_file_hash(file_bytes)
 
     # Save file securely

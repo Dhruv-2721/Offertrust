@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 
 from app.core.config import settings
 from app.core.database import Base, engine
+from app.core.security_middleware import SecurityHeadersMiddleware, RateLimitMiddleware
 from app.routers import auth, offers, consents, fraud, analytics, audit, public
 from app.data.seed import seed_database
 
@@ -24,12 +25,16 @@ app = FastAPI(
     description="OfferTrust: Smart, Secure & Transparent Recruitment Offer Verification API"
 )
 
+# Hardened Security & Anti-Abuse Middlewares
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RateLimitMiddleware, max_requests=120, window_seconds=60)
+
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -48,11 +53,12 @@ def health_check():
         "platform": "OfferTrust Verification Network",
         "tagline": "Verify Offers. Protect Trust. Empower Careers.",
         "status": "operational",
+        "security": "hardened (anti-rate-limit, nosniff, x-frame, strict-transport)",
         "version": settings.VERSION
     }
 
 # Frontend Static Assets & SPA Routing
-frontend_dist_dir = r"C:\Users\Hp\.gemini\antigravity\scratch\offertrust\frontend\dist"
+frontend_dist_dir = r"C:\Users\Hp\.gemini\antigravity\scratch\offertrust\public"
 if os.path.exists(frontend_dist_dir):
     assets_dir = os.path.join(frontend_dist_dir, "assets")
     if os.path.exists(assets_dir):
@@ -60,7 +66,6 @@ if os.path.exists(frontend_dist_dir):
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
-        # Don't hijack api routes
         if full_path.startswith("api"):
             return {"error": "API route not found"}
         index_file = os.path.join(frontend_dist_dir, "index.html")
