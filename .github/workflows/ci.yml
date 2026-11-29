@@ -47,7 +47,9 @@ jobs:
 
       - name: Install Frontend Dependencies
         working-directory: ./frontend
-        run: npm install
+        run: |
+          rm -f package-lock.json
+          npm install
 
       - name: TypeScript Static Typecheck
         working-directory: ./frontend
