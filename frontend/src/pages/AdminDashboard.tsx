@@ -1,0 +1,425 @@
+import React, { useState, useEffect } from 'react';
+import { api } from '../services/api';
+import { Offer, FraudReport, BlacklistEntry, AuditLog } from '../types';
+import { 
+  ShieldCheck, 
+  CheckCircle2, 
+  XCircle, 
+  AlertTriangle, 
+  Search, 
+  Eye, 
+  History, 
+  FileText, 
+  BarChart3,
+  UserCheck,
+  Building2,
+  Lock
+} from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
+
+export const AdminDashboard: React.FC = () => {
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [fraudReports, setFraudReports] = useState<FraudReport[]>([]);
+  const [blacklist, setBlacklist] = useState<BlacklistEntry[]>([]);
+  const [analytics, setAnalytics] = useState<any>(null);
+  const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
+  const [decisionNotes, setDecisionNotes] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  // Blacklist Creation Modal State
+  const [showBlacklistModal, setShowBlacklistModal] = useState(false);
+  const [blEntityName, setBlEntityName] = useState('');
+  const [blEntityType, setBlEntityType] = useState('company');
+  const [blReason, setBlReason] = useState('');
+  const [blEvidence, setBlEvidence] = useState('');
+
+  const loadAllData = async () => {
+    try {
+      const [o, f, b, a] = await Promise.all([
+        api.getOffers(),
+        api.getFraudReports(),
+        api.getBlacklist(),
+        api.getAnalytics()
+      ]);
+      setOffers(o);
+      setFraudReports(f);
+      setBlacklist(b);
+      setAnalytics(a);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAllData();
+  }, []);
+
+  const handleDecision = async (offertrustId: string, status: string) => {
+    try {
+      await api.submitVerificationDecision(offertrustId, status, decisionNotes);
+      alert(`Offer ${offertrustId} decision recorded: ${status}`);
+      setSelectedOffer(null);
+      setDecisionNotes('');
+      await loadAllData();
+    } catch (e: any) {
+      alert('Error recording decision: ' + e.message);
+    }
+  };
+
+  const handleAddBlacklist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.addBlacklistEntry({
+        entity_name: blEntityName,
+        entity_type: blEntityType,
+        decision_reason: blReason,
+        verified_evidence_summary: blEvidence
+      });
+      alert('Blacklist entry committed to registry');
+      setShowBlacklistModal(false);
+      await loadAllData();
+    } catch (e: any) {
+      alert('Error creating blacklist entry: ' + e.message);
+    }
+  };
+
+  const handleUpdateReportStatus = async (reportId: number, status: string) => {
+    try {
+      await api.updateReportStatus(reportId, status, 'Reviewed and updated by administrator');
+      await loadAllData();
+    } catch (e: any) {
+      alert('Error: ' + e.message);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      {/* Top Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Central Integrity & Governance Portal</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Review pending verifications, forensic AI anomalies, whistleblower fraud reports, and maintain the evidence-backed blacklist.
+          </p>
+        </div>
+        <button
+          onClick={() => setShowBlacklistModal(true)}
+          className="inline-flex items-center space-x-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-md text-xs font-semibold"
+        >
+          <AlertTriangle className="h-4 w-4" />
+          <span>Add Blacklist Record</span>
+        </button>
+      </div>
+
+      {/* Analytics Overview Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <span className="text-xs font-semibold text-slate-500 uppercase">Verification Rate</span>
+          <div className="text-2xl font-bold text-slate-900 mt-2">{analytics?.verification_rate || 88}%</div>
+          <div className="text-xs text-slate-400 mt-1">{offers.length} Total Offers on Ledger</div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <span className="text-xs font-semibold text-amber-600 uppercase">Pending Review</span>
+          <div className="text-2xl font-bold text-amber-600 mt-2">
+            {offers.filter(o => o.verification_status === 'Pending Verification' || o.verification_status === 'Under Investigation').length}
+          </div>
+          <div className="text-xs text-slate-400 mt-1">Requiring manual sign-off</div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <span className="text-xs font-semibold text-rose-600 uppercase">Active Fraud Reports</span>
+          <div className="text-2xl font-bold text-rose-600 mt-2">{fraudReports.length}</div>
+          <div className="text-xs text-slate-400 mt-1">Whistleblower complaints</div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <span className="text-xs font-semibold text-purple-600 uppercase">Blacklisted Entities</span>
+          <div className="text-2xl font-bold text-purple-600 mt-2">{blacklist.length}</div>
+          <div className="text-xs text-slate-400 mt-1">Evidence-backed records</div>
+        </div>
+      </div>
+
+      {/* Verification Queue Section */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Offer Verification & Forensic Queue</h2>
+            <p className="text-xs text-slate-500">Inspect anomalies, duplicate hashes, and authorize verification certificates</p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-600 uppercase font-semibold border-b border-slate-100">
+              <tr>
+                <th className="py-3 px-5">Offer ID</th>
+                <th className="py-3 px-5">Candidate</th>
+                <th className="py-3 px-5">Company & Role</th>
+                <th className="py-3 px-5">Total CTC</th>
+                <th className="py-3 px-5">AI Risk Rating</th>
+                <th className="py-3 px-5">Current Status</th>
+                <th className="py-3 px-5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {offers.map(o => (
+                <tr key={o.id} className="hover:bg-slate-50/60 transition-colors">
+                  <td className="py-3.5 px-5 font-mono font-medium text-sky-600">{o.offertrust_id}</td>
+                  <td className="py-3.5 px-5 font-medium text-slate-900">{o.candidate_name || 'Anonymous'}</td>
+                  <td className="py-3.5 px-5">
+                    <div className="font-semibold text-slate-900">{o.company_name}</div>
+                    <div className="text-slate-500 text-[11px]">{o.job_title}</div>
+                  </td>
+                  <td className="py-3.5 px-5 font-semibold text-slate-900">
+                    ₹{o.total_ctc ? (o.total_ctc / 100000).toFixed(2) + ' LPA' : 'N/A'}
+                  </td>
+                  <td className="py-3.5 px-5">
+                    <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                      (o.risk_score || 0) > 50 ? 'bg-rose-100 text-rose-800' :
+                      (o.risk_score || 0) > 20 ? 'bg-amber-100 text-amber-800' :
+                      'bg-emerald-100 text-emerald-800'
+                    }`}>
+                      {o.risk_level || 'Low'} ({o.risk_score || 0})
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-5">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      o.verification_status === 'Verified' ? 'bg-emerald-50 text-emerald-700' :
+                      o.verification_status === 'Rejected' ? 'bg-rose-50 text-rose-700' :
+                      'bg-amber-50 text-amber-700'
+                    }`}>
+                      {o.verification_status}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-5 text-right">
+                    <button
+                      onClick={() => {
+                        setSelectedOffer(o);
+                        setDecisionNotes(o.anomalies?.join('; ') || '');
+                      }}
+                      className="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold"
+                    >
+                      Audit
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Fraud Reports Management */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-slate-100">
+          <h2 className="text-base font-bold text-slate-900">Whistleblower Fraud Investigations</h2>
+          <p className="text-xs text-slate-500">Reports filed by candidates, recruiters, and companies</p>
+        </div>
+
+        <div className="divide-y divide-slate-100">
+          {fraudReports.map(f => (
+            <div key={f.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
+              <div className="space-y-1 max-w-2xl">
+                <div className="flex items-center space-x-2">
+                  <span className="font-mono font-bold text-rose-600">{f.report_reference}</span>
+                  <span className="font-bold text-slate-900">{f.reported_entity_name}</span>
+                  <span className="text-slate-400 capitalize">({f.reported_entity_type} &bull; {f.category})</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                    {f.status}
+                  </span>
+                </div>
+                <p className="text-slate-600">{f.description}</p>
+                <div className="text-[10px] text-slate-400">Reporter: {f.reporter_name} &bull; Incident: {f.incident_date}</div>
+              </div>
+
+              <div className="flex items-center space-x-2 shrink-0">
+                <button
+                  onClick={() => handleUpdateReportStatus(f.id, 'Investigation')}
+                  className="px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg font-semibold text-xs"
+                >
+                  Mark In Investigation
+                </button>
+                <button
+                  onClick={() => handleUpdateReportStatus(f.id, 'Resolved')}
+                  className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg font-semibold text-xs"
+                >
+                  Resolve
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Blacklist Section */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-slate-100">
+          <h2 className="text-base font-bold text-slate-900">Evidence-Based Risk Blacklist</h2>
+          <p className="text-xs text-slate-500">Officially sanctioned entities with validated fraudulent behavior</p>
+        </div>
+
+        <div className="divide-y divide-slate-100 text-xs">
+          {blacklist.map(b => (
+            <div key={b.id} className="p-5 space-y-1">
+              <div className="flex items-center space-x-2">
+                <span className="font-mono font-bold text-slate-900">{b.case_reference}</span>
+                <span className="font-bold text-rose-700 text-sm">{b.entity_name}</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                  {b.status}
+                </span>
+                <span className="text-slate-400 capitalize">({b.entity_type})</span>
+              </div>
+              <p className="text-slate-700"><strong>Reason:</strong> {b.decision_reason}</p>
+              <p className="text-slate-500 text-[11px]"><strong>Evidence:</strong> {b.verified_evidence_summary}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Verification Decision Modal */}
+      {selectedOffer && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200">
+            <h3 className="font-bold text-lg text-slate-900 mb-1">
+              Audit Offer: {selectedOffer.offertrust_id}
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Review extracted forensic information and commit official verification decision.
+            </p>
+
+            <div className="space-y-3 text-xs mb-4">
+              <div className="p-3 bg-slate-50 rounded-xl space-y-1">
+                <div>Candidate: <strong>{selectedOffer.candidate_name}</strong> ({selectedOffer.candidate_email})</div>
+                <div>Company: <strong>{selectedOffer.company_name}</strong> &bull; Role: <strong>{selectedOffer.job_title}</strong></div>
+                <div>Stated Total CTC: <strong>₹{selectedOffer.total_ctc?.toLocaleString()}</strong></div>
+              </div>
+
+              {selectedOffer.anomalies && selectedOffer.anomalies.length > 0 && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 space-y-1">
+                  <span className="font-bold">Detected Anomalies / AI Risk Flags:</span>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {selectedOffer.anomalies.map((a, i) => (
+                      <li key={i}>{a}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div>
+                <label className="font-semibold text-slate-700">Official Decision Notes</label>
+                <textarea
+                  rows={3}
+                  value={decisionNotes}
+                  onChange={(e) => setDecisionNotes(e.target.value)}
+                  className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-xl"
+                  placeholder="Record justification and evidence reference..."
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center pt-2">
+              <button
+                onClick={() => setSelectedOffer(null)}
+                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold"
+              >
+                Close
+              </button>
+              <div className="space-x-2">
+                <button
+                  onClick={() => handleDecision(selectedOffer.offertrust_id, 'Rejected')}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold"
+                >
+                  Reject & Flag
+                </button>
+                <button
+                  onClick={() => handleDecision(selectedOffer.offertrust_id, 'Verified')}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold"
+                >
+                  Approve Verification Seal
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Blacklist Modal */}
+      {showBlacklistModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <h3 className="font-bold text-base text-slate-900 mb-2">Add Sanctioned Blacklist Entry</h3>
+            <form onSubmit={handleAddBlacklist} className="space-y-3 text-xs">
+              <div>
+                <label className="font-semibold text-slate-700">Entity Name</label>
+                <input
+                  type="text"
+                  required
+                  value={blEntityName}
+                  onChange={(e) => setBlEntityName(e.target.value)}
+                  placeholder="e.g. ShadowApex Consultancy"
+                  className="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700">Entity Type</label>
+                <select
+                  value={blEntityType}
+                  onChange={(e) => setBlEntityType(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                >
+                  <option value="company">Company</option>
+                  <option value="hr">HR Professional</option>
+                  <option value="candidate">Candidate</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700">Reason for Sanction</label>
+                <textarea
+                  required
+                  rows={2}
+                  value={blReason}
+                  onChange={(e) => setBlReason(e.target.value)}
+                  placeholder="e.g. Extortion of candidate fees under false pretenses"
+                  className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700">Verified Evidence Summary</label>
+                <textarea
+                  required
+                  rows={2}
+                  value={blEvidence}
+                  onChange={(e) => setBlEvidence(e.target.value)}
+                  placeholder="e.g. 5 verified FIRs and bank transfer logs attached"
+                  className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBlacklistModal(false)}
+                  className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-semibold"
+                >
+                  Commit Blacklist
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
