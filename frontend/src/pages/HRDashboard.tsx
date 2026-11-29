@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { Offer, ConsentRecord } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -13,12 +14,14 @@ import {
   PlusCircle,
   Building2,
   DollarSign,
-  ArrowRight
+  ArrowRight,
+  Filter
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 export const HRDashboard: React.FC = () => {
   const { user } = useAuth();
+  const location = useLocation();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [consents, setConsents] = useState<ConsentRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -29,7 +32,7 @@ export const HRDashboard: React.FC = () => {
   const [candEmail, setCandEmail] = useState('');
   const [candName, setCandName] = useState('');
   const [jobTitle, setJobTitle] = useState('Senior Software Engineer');
-  const [location, setLocation] = useState('Bengaluru, India');
+  const [loc, setLoc] = useState('Bengaluru, India');
   const [totalCtc, setTotalCtc] = useState('2400000');
   const [fixedSalary, setFixedSalary] = useState('2000000');
   const [variableSalary, setVariableSalary] = useState('400000');
@@ -40,6 +43,14 @@ export const HRDashboard: React.FC = () => {
   const [selectedOfferForConsent, setSelectedOfferForConsent] = useState<Offer | null>(null);
   const [consentPurpose, setConsentPurpose] = useState('Background verification for lateral hire compensation benchmark');
   const [requestingConsent, setRequestingConsent] = useState(false);
+
+  // Open modal automatically if navigating to /hr/issue
+  useEffect(() => {
+    if (location.pathname === '/hr/issue') {
+      setShowIssueModal(true);
+      setIssueResult(null);
+    }
+  }, [location.pathname]);
 
   const loadData = async () => {
     try {
@@ -67,7 +78,7 @@ export const HRDashboard: React.FC = () => {
         candidate_name: candName,
         company_name: user?.profile?.company_name || 'Microsoft Corporation India',
         job_title: jobTitle,
-        job_location: location,
+        job_location: loc,
         fixed_salary: parseFloat(fixedSalary),
         variable_salary: parseFloat(variableSalary),
         total_ctc: parseFloat(totalCtc)
@@ -97,19 +108,31 @@ export const HRDashboard: React.FC = () => {
     }
   };
 
-  // Filter offers based on search query
-  const filteredOffers = offers.filter(o => 
-    o.offertrust_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    o.company_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    o.job_title.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Determine section view based on route
+  const isVerifyView = location.pathname === '/hr/verify';
+  const isOffersView = location.pathname === '/hr/offers';
+
+  // Filter offers based on search query or view
+  const filteredOffers = offers.filter(o => {
+    const matchesSearch = 
+      o.offertrust_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.company_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      o.job_title.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    if (isOffersView) {
+      return matchesSearch && o.company_name.toLowerCase().includes((user?.profile?.company_name || 'microsoft').toLowerCase());
+    }
+    return matchesSearch;
+  });
 
   return (
     <div className="space-y-8">
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">HR & Talent Acquisition Portal</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+            {isVerifyView ? 'Verify Candidates' : isOffersView ? 'Company Offers Ledger' : 'HR & Talent Acquisition Portal'}
+          </h1>
           <p className="text-sm text-slate-500 mt-1">
             Signed in as <strong>{user?.full_name}</strong> &bull; {user?.profile?.company_name || 'Verified Talent Partner'}
           </p>
@@ -126,7 +149,7 @@ export const HRDashboard: React.FC = () => {
         </button>
       </div>
 
-      {/* Metrics Row */}
+      {/* Metrics Row (always visible or in dashboard view) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <span className="text-xs font-semibold text-slate-500 uppercase">Offers in Pipeline</span>
@@ -163,7 +186,9 @@ export const HRDashboard: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div className="p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Pre-Employment Offer Verification Console</h2>
+            <h2 className="text-base font-bold text-slate-900">
+              {isVerifyView ? 'Candidate Search & Verification Console' : isOffersView ? 'Enterprise Issued Offers' : 'Pre-Employment Offer Verification Console'}
+            </h2>
             <p className="text-xs text-slate-500">Query verified records or request candidate consent to view compensation breakdown</p>
           </div>
           <div className="relative w-full md:w-72">
@@ -192,7 +217,6 @@ export const HRDashboard: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredOffers.map(o => {
-                // Check if consent is granted
                 const consent = consents.find(c => c.offer_id === o.id);
                 const hasConsent = consent && consent.status === 'Approved';
 
@@ -299,7 +323,7 @@ export const HRDashboard: React.FC = () => {
                 </div>
                 <div className="flex justify-end space-x-2">
                   <a
-                    href={`http://localhost:8000/api/offers/download/${issueResult.offertrust_id}`}
+                    href={`/api/offers/download/${issueResult.offertrust_id}`}
                     target="_blank"
                     rel="noreferrer"
                     className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-semibold"
@@ -356,8 +380,8 @@ export const HRDashboard: React.FC = () => {
                     <input
                       type="text"
                       required
-                      value={location}
-                      onChange={(e) => setLocation(e.target.value)}
+                      value={loc}
+                      onChange={(e) => setLoc(e.target.value)}
                       className="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
                     />
                   </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { Offer, FraudReport, BlacklistEntry, AuditLog } from '../types';
 import { 
@@ -18,6 +19,7 @@ import {
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 
 export const AdminDashboard: React.FC = () => {
+  const location = useLocation();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [fraudReports, setFraudReports] = useState<FraudReport[]>([]);
   const [blacklist, setBlacklist] = useState<BlacklistEntry[]>([]);
@@ -94,12 +96,20 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const isVerificationView = location.pathname === '/admin/verification';
+  const isFraudView = location.pathname === '/admin/fraud';
+  const isBlacklistView = location.pathname === '/admin/blacklist';
+  const isAnalyticsView = location.pathname === '/admin/analytics';
+  const isAllView = location.pathname === '/admin/dashboard';
+
   return (
     <div className="space-y-8">
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Central Integrity & Governance Portal</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+            {isVerificationView ? 'Verification Queue' : isFraudView ? 'Fraud Investigations' : isBlacklistView ? 'Risk Blacklist & Appeals' : isAnalyticsView ? 'Platform Analytics' : 'Central Integrity & Governance Portal'}
+          </h1>
           <p className="text-sm text-slate-500 mt-1">
             Review pending verifications, forensic AI anomalies, whistleblower fraud reports, and maintain the evidence-backed blacklist.
           </p>
@@ -114,170 +124,178 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {/* Analytics Overview Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 uppercase">Verification Rate</span>
-          <div className="text-2xl font-bold text-slate-900 mt-2">{analytics?.verification_rate || 88}%</div>
-          <div className="text-xs text-slate-400 mt-1">{offers.length} Total Offers on Ledger</div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-semibold text-amber-600 uppercase">Pending Review</span>
-          <div className="text-2xl font-bold text-amber-600 mt-2">
-            {offers.filter(o => o.verification_status === 'Pending Verification' || o.verification_status === 'Under Investigation').length}
+      {(isAllView || isAnalyticsView) && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <span className="text-xs font-semibold text-slate-500 uppercase">Verification Rate</span>
+            <div className="text-2xl font-bold text-slate-900 mt-2">{analytics?.verification_rate || 88}%</div>
+            <div className="text-xs text-slate-400 mt-1">{offers.length} Total Offers on Ledger</div>
           </div>
-          <div className="text-xs text-slate-400 mt-1">Requiring manual sign-off</div>
-        </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-semibold text-rose-600 uppercase">Active Fraud Reports</span>
-          <div className="text-2xl font-bold text-rose-600 mt-2">{fraudReports.length}</div>
-          <div className="text-xs text-slate-400 mt-1">Whistleblower complaints</div>
-        </div>
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <span className="text-xs font-semibold text-amber-600 uppercase">Pending Review</span>
+            <div className="text-2xl font-bold text-amber-600 mt-2">
+              {offers.filter(o => o.verification_status === 'Pending Verification' || o.verification_status === 'Under Investigation').length}
+            </div>
+            <div className="text-xs text-slate-400 mt-1">Requiring manual sign-off</div>
+          </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-semibold text-purple-600 uppercase">Blacklisted Entities</span>
-          <div className="text-2xl font-bold text-purple-600 mt-2">{blacklist.length}</div>
-          <div className="text-xs text-slate-400 mt-1">Evidence-backed records</div>
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <span className="text-xs font-semibold text-rose-600 uppercase">Active Fraud Reports</span>
+            <div className="text-2xl font-bold text-rose-600 mt-2">{fraudReports.length}</div>
+            <div className="text-xs text-slate-400 mt-1">Whistleblower complaints</div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+            <span className="text-xs font-semibold text-purple-600 uppercase">Blacklisted Entities</span>
+            <div className="text-2xl font-bold text-purple-600 mt-2">{blacklist.length}</div>
+            <div className="text-xs text-slate-400 mt-1">Evidence-backed records</div>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Verification Queue Section */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Offer Verification & Forensic Queue</h2>
-            <p className="text-xs text-slate-500">Inspect anomalies, duplicate hashes, and authorize verification certificates</p>
+      {(isAllView || isVerificationView) && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Offer Verification & Forensic Queue</h2>
+              <p className="text-xs text-slate-500">Inspect anomalies, duplicate hashes, and authorize verification certificates</p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-600 uppercase font-semibold border-b border-slate-100">
+                <tr>
+                  <th className="py-3 px-5">Offer ID</th>
+                  <th className="py-3 px-5">Candidate</th>
+                  <th className="py-3 px-5">Company & Role</th>
+                  <th className="py-3 px-5">Total CTC</th>
+                  <th className="py-3 px-5">AI Risk Rating</th>
+                  <th className="py-3 px-5">Current Status</th>
+                  <th className="py-3 px-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {offers.map(o => (
+                  <tr key={o.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="py-3.5 px-5 font-mono font-medium text-sky-600">{o.offertrust_id}</td>
+                    <td className="py-3.5 px-5 font-medium text-slate-900">{o.candidate_name || 'Anonymous'}</td>
+                    <td className="py-3.5 px-5">
+                      <div className="font-semibold text-slate-900">{o.company_name}</div>
+                      <div className="text-slate-500 text-[11px]">{o.job_title}</div>
+                    </td>
+                    <td className="py-3.5 px-5 font-semibold text-slate-900">
+                      ₹{o.total_ctc ? (o.total_ctc / 100000).toFixed(2) + ' LPA' : 'N/A'}
+                    </td>
+                    <td className="py-3.5 px-5">
+                      <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                        (o.risk_score || 0) > 50 ? 'bg-rose-100 text-rose-800' :
+                        (o.risk_score || 0) > 20 ? 'bg-amber-100 text-amber-800' :
+                        'bg-emerald-100 text-emerald-800'
+                      }`}>
+                        {o.risk_level || 'Low'} ({o.risk_score || 0})
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-5">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        o.verification_status === 'Verified' ? 'bg-emerald-50 text-emerald-700' :
+                        o.verification_status === 'Rejected' ? 'bg-rose-50 text-rose-700' :
+                        'bg-amber-50 text-amber-700'
+                      }`}>
+                        {o.verification_status}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-5 text-right">
+                      <button
+                        onClick={() => {
+                          setSelectedOffer(o);
+                          setDecisionNotes(o.anomalies?.join('; ') || '');
+                        }}
+                        className="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold"
+                      >
+                        Audit
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600 uppercase font-semibold border-b border-slate-100">
-              <tr>
-                <th className="py-3 px-5">Offer ID</th>
-                <th className="py-3 px-5">Candidate</th>
-                <th className="py-3 px-5">Company & Role</th>
-                <th className="py-3 px-5">Total CTC</th>
-                <th className="py-3 px-5">AI Risk Rating</th>
-                <th className="py-3 px-5">Current Status</th>
-                <th className="py-3 px-5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {offers.map(o => (
-                <tr key={o.id} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="py-3.5 px-5 font-mono font-medium text-sky-600">{o.offertrust_id}</td>
-                  <td className="py-3.5 px-5 font-medium text-slate-900">{o.candidate_name || 'Anonymous'}</td>
-                  <td className="py-3.5 px-5">
-                    <div className="font-semibold text-slate-900">{o.company_name}</div>
-                    <div className="text-slate-500 text-[11px]">{o.job_title}</div>
-                  </td>
-                  <td className="py-3.5 px-5 font-semibold text-slate-900">
-                    ₹{o.total_ctc ? (o.total_ctc / 100000).toFixed(2) + ' LPA' : 'N/A'}
-                  </td>
-                  <td className="py-3.5 px-5">
-                    <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                      (o.risk_score || 0) > 50 ? 'bg-rose-100 text-rose-800' :
-                      (o.risk_score || 0) > 20 ? 'bg-amber-100 text-amber-800' :
-                      'bg-emerald-100 text-emerald-800'
-                    }`}>
-                      {o.risk_level || 'Low'} ({o.risk_score || 0})
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-5">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      o.verification_status === 'Verified' ? 'bg-emerald-50 text-emerald-700' :
-                      o.verification_status === 'Rejected' ? 'bg-rose-50 text-rose-700' :
-                      'bg-amber-50 text-amber-700'
-                    }`}>
-                      {o.verification_status}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-5 text-right">
-                    <button
-                      onClick={() => {
-                        setSelectedOffer(o);
-                        setDecisionNotes(o.anomalies?.join('; ') || '');
-                      }}
-                      className="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold"
-                    >
-                      Audit
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      )}
 
       {/* Fraud Reports Management */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-100">
-          <h2 className="text-base font-bold text-slate-900">Whistleblower Fraud Investigations</h2>
-          <p className="text-xs text-slate-500">Reports filed by candidates, recruiters, and companies</p>
-        </div>
+      {(isAllView || isFraudView) && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-slate-100">
+            <h2 className="text-base font-bold text-slate-900">Whistleblower Fraud Investigations</h2>
+            <p className="text-xs text-slate-500">Reports filed by candidates, recruiters, and companies</p>
+          </div>
 
-        <div className="divide-y divide-slate-100">
-          {fraudReports.map(f => (
-            <div key={f.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
-              <div className="space-y-1 max-w-2xl">
-                <div className="flex items-center space-x-2">
-                  <span className="font-mono font-bold text-rose-600">{f.report_reference}</span>
-                  <span className="font-bold text-slate-900">{f.reported_entity_name}</span>
-                  <span className="text-slate-400 capitalize">({f.reported_entity_type} &bull; {f.category})</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
-                    {f.status}
-                  </span>
+          <div className="divide-y divide-slate-100">
+            {fraudReports.map(f => (
+              <div key={f.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
+                <div className="space-y-1 max-w-2xl">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-mono font-bold text-rose-600">{f.report_reference}</span>
+                    <span className="font-bold text-slate-900">{f.reported_entity_name}</span>
+                    <span className="text-slate-400 capitalize">({f.reported_entity_type} &bull; {f.category})</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                      {f.status}
+                    </span>
+                  </div>
+                  <p className="text-slate-600">{f.description}</p>
+                  <div className="text-[10px] text-slate-400">Reporter: {f.reporter_name} &bull; Incident: {f.incident_date}</div>
                 </div>
-                <p className="text-slate-600">{f.description}</p>
-                <div className="text-[10px] text-slate-400">Reporter: {f.reporter_name} &bull; Incident: {f.incident_date}</div>
-              </div>
 
-              <div className="flex items-center space-x-2 shrink-0">
-                <button
-                  onClick={() => handleUpdateReportStatus(f.id, 'Investigation')}
-                  className="px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg font-semibold text-xs"
-                >
-                  Mark In Investigation
-                </button>
-                <button
-                  onClick={() => handleUpdateReportStatus(f.id, 'Resolved')}
-                  className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg font-semibold text-xs"
-                >
-                  Resolve
-                </button>
+                <div className="flex items-center space-x-2 shrink-0">
+                  <button
+                    onClick={() => handleUpdateReportStatus(f.id, 'Investigation')}
+                    className="px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg font-semibold text-xs"
+                  >
+                    Mark In Investigation
+                  </button>
+                  <button
+                    onClick={() => handleUpdateReportStatus(f.id, 'Resolved')}
+                    className="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg font-semibold text-xs"
+                  >
+                    Resolve
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Blacklist Section */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-100">
-          <h2 className="text-base font-bold text-slate-900">Evidence-Based Risk Blacklist</h2>
-          <p className="text-xs text-slate-500">Officially sanctioned entities with validated fraudulent behavior</p>
-        </div>
+      {(isAllView || isBlacklistView) && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-slate-100">
+            <h2 className="text-base font-bold text-slate-900">Evidence-Based Risk Blacklist</h2>
+            <p className="text-xs text-slate-500">Officially sanctioned entities with validated fraudulent behavior</p>
+          </div>
 
-        <div className="divide-y divide-slate-100 text-xs">
-          {blacklist.map(b => (
-            <div key={b.id} className="p-5 space-y-1">
-              <div className="flex items-center space-x-2">
-                <span className="font-mono font-bold text-slate-900">{b.case_reference}</span>
-                <span className="font-bold text-rose-700 text-sm">{b.entity_name}</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
-                  {b.status}
-                </span>
-                <span className="text-slate-400 capitalize">({b.entity_type})</span>
+          <div className="divide-y divide-slate-100 text-xs">
+            {blacklist.map(b => (
+              <div key={b.id} className="p-5 space-y-1">
+                <div className="flex items-center space-x-2">
+                  <span className="font-mono font-bold text-slate-900">{b.case_reference}</span>
+                  <span className="font-bold text-rose-700 text-sm">{b.entity_name}</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                    {b.status}
+                  </span>
+                  <span className="text-slate-400 capitalize">({b.entity_type})</span>
+                </div>
+                <p className="text-slate-700"><strong>Reason:</strong> {b.decision_reason}</p>
+                <p className="text-slate-500 text-[11px]"><strong>Evidence:</strong> {b.verified_evidence_summary}</p>
               </div>
-              <p className="text-slate-700"><strong>Reason:</strong> {b.decision_reason}</p>
-              <p className="text-slate-500 text-[11px]"><strong>Evidence:</strong> {b.verified_evidence_summary}</p>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Verification Decision Modal */}
       {selectedOffer && (
