@@ -1,4 +1,5 @@
 import os
+import time
 import uuid
 from datetime import datetime
 from typing import List, Optional
@@ -11,6 +12,7 @@ from app.models.models import User, Offer, CandidateProfile, Company, HRProfile
 from app.schemas.schemas import OfferCreateRequest, OfferStatusUpdateRequest, VerificationDecisionRequest
 from app.services.verification_service import compute_file_hash, extract_text_from_file, parse_offer_text, perform_ai_risk_assessment
 from app.services.audit_service import create_audit_log, create_notification
+from app.services.metrics_service import metrics_service
 from app.services.pdf_service import generate_offer_pdf
 
 router = APIRouter(prefix="/offers", tags=["Offers"])
@@ -139,6 +141,18 @@ def get_offer_details(
         res["fixed_salary"] = offer.fixed_salary if (is_owner or is_admin or is_company_owner or (has_hr_consent and consent_obj.allow_fixed_salary)) else None
         res["variable_salary"] = offer.variable_salary if (is_owner or is_admin or is_company_owner or (has_hr_consent and consent_obj.allow_variable_salary)) else None
         res["currency"] = offer.currency
+
+        # Log confidential compensation access by HR under consent
+        if current_user.role == "hr" and has_hr_consent and consent_obj:
+            create_audit_log(
+                db,
+                event_type="CONFIDENTIAL_COMPENSATION_ACCESSED",
+                action_description=f"Recruiter {current_user.email} accessed consent-gated compensation data for offer {offer.offertrust_id} (Consent ID: {consent_obj.id})",
+                actor_id=current_user.id,
+                actor_email=current_user.email,
+                entity_type="Offer",
+                entity_id=str(offer.id)
+            )
     else:
         res["total_ctc"] = None
         res["compensation_masked"] = True
@@ -190,13 +204,17 @@ async def upload_offer_letter(
             detail="File size exceeds the 10MB upload limit."
         )
 
+    t_start = time.perf_counter()
+
     # Magic Bytes Signature Verification
     if file_ext == ".pdf" and not file_bytes.startswith(b"%PDF"):
         raise HTTPException(status_code=400, detail="Corrupted or invalid PDF header structure.")
     elif file_ext in [".png"] and not file_bytes.startswith(b"\x89PNG"):
         raise HTTPException(status_code=400, detail="Corrupted or invalid PNG header structure.")
 
+    t0 = time.perf_counter()
     file_hash = compute_file_hash(file_bytes)
+    hashing_ms = (time.perf_counter() - t0) * 1000
 
     # Save file securely
     unique_filename = f"{uuid.uuid4().hex}_{file.filename}"
@@ -205,8 +223,10 @@ async def upload_offer_letter(
         f.write(file_bytes)
 
     # 2. Extract OCR Text
+    t1 = time.perf_counter()
     raw_text = extract_text_from_file(file_save_path, file_bytes)
     extracted = parse_offer_text(raw_text)
+    ocr_ms = (time.perf_counter() - t1) * 1000
 
     final_company = (company_name or extracted.get("company_name") or "Unspecified Company").strip()
     final_role = (job_title or extracted.get("job_title") or "Software Engineer").strip()
@@ -218,6 +238,7 @@ async def upload_offer_letter(
     comp = db.query(Company).filter(Company.name.ilike(f"%{final_company}%")).first()
 
     # 3. AI Risk Assessment & Duplicate Detection
+    t2 = time.perf_counter()
     risk_score, risk_level, anomalies, recommendation = perform_ai_risk_assessment(
         db=db,
         candidate_id=cand.id,
@@ -228,6 +249,16 @@ async def upload_offer_letter(
         total_ctc=final_ctc,
         file_hash=file_hash,
         extracted_data=extracted
+    )
+    risk_ms = (time.perf_counter() - t2) * 1000
+    total_pipeline_ms = (time.perf_counter() - t_start) * 1000
+
+    metrics_service.record_document_pipeline(
+        hashing_ms=hashing_ms,
+        ocr_ms=ocr_ms,
+        risk_ms=risk_ms,
+        total_ms=total_pipeline_ms,
+        success=True
     )
 
     # Generate OfferTrust ID

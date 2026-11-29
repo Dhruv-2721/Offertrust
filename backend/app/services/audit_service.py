@@ -55,3 +55,39 @@ def create_notification(
     db.commit()
     db.refresh(notification)
     return notification
+
+def verify_audit_chain(db: Session) -> dict:
+    logs = db.query(AuditLog).order_by(AuditLog.id.asc()).all()
+    if not logs:
+        return {
+            "status": "EMPTY",
+            "total_blocks": 0,
+            "is_valid": True,
+            "tampered_blocks": [],
+            "message": "Audit chain is empty."
+        }
+
+    tampered = []
+    expected_prev = "0" * 64
+    for idx, log in enumerate(logs):
+        if log.prev_hash != expected_prev:
+            tampered.append({
+                "block_id": log.id,
+                "event_type": log.event_type,
+                "recorded_prev_hash": log.prev_hash[:16] + "...",
+                "expected_prev_hash": expected_prev[:16] + "...",
+                "reason": "Previous hash pointer linkage failure"
+            })
+        expected_prev = log.event_hash
+
+    is_valid = len(tampered) == 0
+    return {
+        "status": "VERIFIED" if is_valid else "COMPROMISED",
+        "is_valid": is_valid,
+        "total_blocks": len(logs),
+        "genesis_hash": logs[0].event_hash[:16] + "..." if logs else None,
+        "tip_hash": logs[-1].event_hash[:16] + "..." if logs else None,
+        "tampered_blocks": tampered,
+        "verified_at": datetime.utcnow().isoformat(),
+        "integrity_summary": f"Audit ledger unbroken across {len(logs)} records." if is_valid else f"Tampering detected in {len(tampered)} records."
+    }

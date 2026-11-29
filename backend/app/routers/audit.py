@@ -3,8 +3,20 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_role
 from app.models.models import User, AuditLog, Notification
+from app.services.audit_service import verify_audit_chain
 
 router = APIRouter(tags=["Audit & Notifications"])
+
+@router.get("/audit/verify")
+def verify_audit_trail_integrity(
+    current_user: User = Depends(require_role(["admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Cryptographic verification of the SHA-256 tamper-evident hash chain.
+    Traverses from genesis record to current tip.
+    """
+    return verify_audit_chain(db)
 
 @router.get("/audit/logs")
 def get_audit_logs(

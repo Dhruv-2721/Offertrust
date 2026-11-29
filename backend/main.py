@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.core.security_middleware import SecurityHeadersMiddleware, RateLimitMiddleware
+from app.core.performance_middleware import PerformanceMonitoringMiddleware
 from app.routers import auth, offers, consents, fraud, analytics, audit, public
 from app.data.seed import seed_database
 
@@ -27,6 +28,7 @@ app = FastAPI(
 
 # Hardened Security & Anti-Abuse Middlewares
 app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(PerformanceMonitoringMiddleware)
 app.add_middleware(RateLimitMiddleware, max_requests=120, window_seconds=60)
 
 # CORS configuration

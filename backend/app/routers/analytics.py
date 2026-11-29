@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_role
 from app.models.models import User, Offer, Company, FraudReport, BlacklistEntry, CandidateProfile
+from app.services.metrics_service import metrics_service
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
@@ -82,3 +83,14 @@ def get_analytics_summary(current_user: User = Depends(get_current_user), db: Se
         "role_distribution": role_distribution,
         "monthly_trends": monthly_trends
     }
+
+@router.get("/metrics")
+def get_performance_telemetry(
+    current_user: User = Depends(require_role(["admin"]))
+):
+    """
+    Administrator-only real-time performance telemetry.
+    Returns latency percentiles (p50, p90, p95), status code distributions,
+    document pipeline extraction metrics, and error telemetry.
+    """
+    return metrics_service.get_metrics_report()

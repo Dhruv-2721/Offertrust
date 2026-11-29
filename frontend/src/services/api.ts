@@ -288,7 +288,7 @@ export const api = {
     return res.json();
   },
 
-  // Analytics & Audit & Notifications
+  // Analytics, Telemetry & Audit Verification
   async getAnalytics() {
     return cachedFetch('analytics_summary', async () => {
       const res = await fetch(`${API_BASE}/analytics/summary`, {
@@ -297,6 +297,22 @@ export const api = {
       if (!res.ok) throw new Error('Failed to fetch analytics');
       return res.json();
     }, 15000);
+  },
+
+  async getPerformanceTelemetry() {
+    const res = await fetch(`${API_BASE}/analytics/metrics`, {
+      headers: { ...getAuthHeader() }
+    });
+    if (!res.ok) throw new Error('Failed to fetch performance telemetry');
+    return res.json();
+  },
+
+  async verifyAuditLedger() {
+    const res = await fetch(`${API_BASE}/audit/verify`, {
+      headers: { ...getAuthHeader() }
+    });
+    if (!res.ok) throw new Error('Failed to run audit ledger verification');
+    return res.json();
   },
 
   async getAuditLogs() {
